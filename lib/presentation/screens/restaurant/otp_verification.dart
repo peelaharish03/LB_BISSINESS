@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'dart:async';
+import 'package:local_basket_business/presentation/widgets/otp_input_field.dart';
 import 'package:uuid/uuid.dart';
 import 'package:local_basket_business/routes/app_router.dart';
 import 'package:local_basket_business/di/locator.dart';
@@ -20,23 +19,11 @@ class OTPScreen extends StatefulWidget {
 }
 
 class _OTPScreenState extends State<OTPScreen> {
-  final List<TextEditingController> _controllers = List.generate(
-    6,
-    (_) => TextEditingController(),
-  );
-  // Focus nodes for the actual TextFields
-  final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
-  // Separate focus nodes for the Focus wrappers used to intercept key events
-  final List<FocusNode> _wrapperFocusNodes = List.generate(
-    6,
-    (_) => FocusNode(),
-  );
+  final TextEditingController _otpController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
   String? _errorText;
   String? _debugOtp;
-  int _timer = 30;
-  Timer? _countdownTimer;
   bool _isSubmitting = false;
 
   String get _primaryContact {
@@ -73,10 +60,8 @@ class _OTPScreenState extends State<OTPScreen> {
   void initState() {
     super.initState();
     _debugOtp = widget.debugOtp;
-    _startTimer();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _focusNodes.first.requestFocus();
       _scrollToBottom();
     });
   }
@@ -90,20 +75,8 @@ class _OTPScreenState extends State<OTPScreen> {
     );
   }
 
-  void _startTimer() {
-    _timer = 30;
-    _countdownTimer?.cancel();
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_timer > 0) {
-        setState(() => _timer--);
-      } else {
-        timer.cancel();
-      }
-    });
-  }
-
   void _handleVerify() async {
-    final otp = _controllers.map((c) => c.text).join();
+    final otp = _otpController.text;
 
     if (otp.length != 6) {
       setState(() => _errorText = 'Please enter complete OTP');
@@ -171,10 +144,10 @@ class _OTPScreenState extends State<OTPScreen> {
     }
   }
 
-  void _handleResend() async {
-    if (_timer > 0 || _isSubmitting) return;
-
-    setState(() => _isSubmitting = true);
+  /// Countdown, clearing the boxes and restarting the SMS listener are
+  /// handled by [OtpInputField] when this returns true.
+  Future<bool> _handleResend() async {
+    if (_isSubmitting) return false;
 
     try {
       final res = await sl<AuthRepository>().triggerOtpWithResponse(
@@ -182,25 +155,16 @@ class _OTPScreenState extends State<OTPScreen> {
       );
 
       final otp = res['otp']?.toString();
-      if (mounted && otp != null && otp.isNotEmpty) {
-        setState(() => _debugOtp = otp);
-      } else {
-        if (mounted) setState(() => _debugOtp = null);
+      if (mounted) {
+        setState(() {
+          _debugOtp = (otp != null && otp.isNotEmpty) ? otp : null;
+          _errorText = null;
+        });
       }
-
-      for (final c in _controllers) {
-        c.clear();
-      }
-
-      _focusNodes.first.requestFocus();
-      _startTimer();
-
-      setState(() => _errorText = null);
+      return true;
     } catch (e) {
-      if (!mounted) return;
-      setState(() => _errorText = 'Failed to resend OTP');
-    } finally {
-      if (mounted) setState(() => _isSubmitting = false);
+      if (mounted) setState(() => _errorText = 'Failed to resend OTP');
+      return false;
     }
   }
 
@@ -310,9 +274,7 @@ class _OTPScreenState extends State<OTPScreen> {
                                       ),
                                       decoration: BoxDecoration(
                                         color: const Color(0xFFEFF6FF),
-                                        borderRadius: BorderRadius.circular(
-                                          12,
-                                        ),
+                                        borderRadius: BorderRadius.circular(12),
                                         border: Border.all(
                                           color: const Color(0xFFBFDBFE),
                                         ),
@@ -372,102 +334,25 @@ class _OTPScreenState extends State<OTPScreen> {
                                     ],
                                     const SizedBox(height: 32),
 
-                                    // OTP Fields
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceEvenly,
-                                      children: List.generate(6, (index) {
-                                        return Focus(
-                                          focusNode: _wrapperFocusNodes[index],
-                                          onKey: (node, event) {
-                                            if (event is RawKeyDownEvent &&
-                                                event.logicalKey ==
-                                                    LogicalKeyboardKey
-                                                        .backspace) {
-                                              // If current field is empty, move to previous
-                                              // and clear it. This allows repeated backspace
-                                              // presses to walk left clearing one by one.
-                                              if (_controllers[index]
-                                                  .text
-                                                  .isEmpty) {
-                                                if (index > 0) {
-                                                  _controllers[index - 1]
-                                                      .clear();
-                                                  _focusNodes[index - 1]
-                                                      .requestFocus();
-                                                  return KeyEventResult.handled;
-                                                }
-                                              } else {
-                                                // Let the field handle deleting its own char
-                                                _controllers[index].clear();
-                                                return KeyEventResult.handled;
-                                              }
-                                            }
-                                            return KeyEventResult.ignored;
-                                          },
-                                          child: SizedBox(
-                                            width: 48,
-                                            height: 56,
-                                            child: TextField(
-                                              controller: _controllers[index],
-                                              focusNode: _focusNodes[index],
-                                              textAlign: TextAlign.center,
-                                              keyboardType:
-                                                  TextInputType.number,
-                                              maxLength: 1,
-                                              inputFormatters: [
-                                                FilteringTextInputFormatter
-                                                    .digitsOnly,
-                                              ],
-                                              decoration: InputDecoration(
-                                                counterText: '',
-                                                border: OutlineInputBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(12),
-                                                ),
-                                                focusedBorder:
-                                                    OutlineInputBorder(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            12,
-                                                          ),
-                                                      borderSide:
-                                                          const BorderSide(
-                                                            color: Color(
-                                                              0xFFF97316,
-                                                            ),
-                                                            width: 2,
-                                                          ),
-                                                    ),
-                                              ),
-                                              onChanged: (v) {
-                                                if (v.isNotEmpty) {
-                                                  if (index < 5) {
-                                                    _focusNodes[index + 1]
-                                                        .requestFocus();
-                                                  }
-                                                }
-                                                _scrollToBottom();
-                                                setState(
-                                                  () => _errorText = null,
-                                                );
-                                              },
-                                            ),
-                                          ),
-                                        );
-                                      }),
+                                    // OTP Fields (+ SMS autofill, resend countdown)
+                                    OtpInputField(
+                                      controller: _otpController,
+                                      length: 6,
+                                      // Switch to smsRetriever once the backend
+                                      // SMS ends with the app hash (no "Allow" tap).
+                                      androidAutofill:
+                                          OtpAndroidAutofill.userConsent,
+                                      enabled: !_isSubmitting,
+                                      errorText: _errorText,
+                                      onChanged: (_) {
+                                        _scrollToBottom();
+                                        if (_errorText != null) {
+                                          setState(() => _errorText = null);
+                                        }
+                                      },
+                                      onCompleted: (_) => _handleVerify(),
+                                      onResend: _handleResend,
                                     ),
-
-                                    if (_errorText != null) ...[
-                                      const SizedBox(height: 16),
-                                      Text(
-                                        _errorText!,
-                                        style: const TextStyle(
-                                          color: Colors.red,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ],
 
                                     const SizedBox(height: 24),
 
@@ -504,26 +389,6 @@ class _OTPScreenState extends State<OTPScreen> {
                                               ),
                                       ),
                                     ),
-
-                                    const SizedBox(height: 16),
-
-                                    _timer > 0
-                                        ? Text(
-                                            'Resend OTP in ${_timer}s',
-                                            style: const TextStyle(
-                                              color: Color(0xFF6B7280),
-                                            ),
-                                          )
-                                        : GestureDetector(
-                                            onTap: _handleResend,
-                                            child: const Text(
-                                              'Resend OTP',
-                                              style: TextStyle(
-                                                color: Color(0xFFF97316),
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
                                   ],
                                 ),
                               ),
@@ -552,14 +417,8 @@ class _OTPScreenState extends State<OTPScreen> {
 
   @override
   void dispose() {
-    for (final c in _controllers) {
-      c.dispose();
-    }
-    for (final n in _focusNodes) {
-      n.dispose();
-    }
+    _otpController.dispose();
     _scrollController.dispose();
-    _countdownTimer?.cancel();
     super.dispose();
   }
 }

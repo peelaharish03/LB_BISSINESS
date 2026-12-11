@@ -198,6 +198,31 @@ class OrderDetailsDialog extends StatelessWidget {
                   'Total Tax',
                   '₹${order['totalTaxAmount'] ?? 0}',
                 ),
+                for (final gst in const [
+                  ['cgst', 'CGST'],
+                  ['sgst', 'SGST'],
+                  ['igst', 'IGST'],
+                  ['cess', 'Cess'],
+                ])
+                  if (order[gst[0]] is num && (order[gst[0]] as num) > 0)
+                    _buildDetailRow(
+                      '  ${gst[1]}',
+                      '₹${(order[gst[0]] as num).toStringAsFixed(2)}',
+                    ),
+                if (order['deliveryCharge'] is num &&
+                    (order['deliveryCharge'] as num) > 0)
+                  _buildDetailRow(
+                    order['deliveryDistanceKm'] is num
+                        ? 'Delivery Charge (${(order['deliveryDistanceKm'] as num).toStringAsFixed(2)} km)'
+                        : 'Delivery Charge',
+                    '₹${(order['deliveryCharge'] as num).toStringAsFixed(2)}',
+                  ),
+                if (order['platformFee'] is num &&
+                    (order['platformFee'] as num) > 0)
+                  _buildDetailRow(
+                    'Platform Fee',
+                    '₹${(order['platformFee'] as num).toStringAsFixed(2)}',
+                  ),
                 if (order['taxInclusive'] == true)
                   _buildDetailRow('Tax Inclusive', 'Yes'),
                 if (order['orderType'] != null &&

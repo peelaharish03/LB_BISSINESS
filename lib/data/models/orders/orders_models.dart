@@ -84,6 +84,8 @@ class OrderResponse {
   final double deliveryCharge;
   final double platformFee;
   final double totalPrice;
+  final double? deliveryDistanceKm;
+  final OrderTaxSummary? tax;
   final bool taxInclusive;
   final bool selfOrder;
   final String? deliveryPartnerId;
@@ -110,6 +112,8 @@ class OrderResponse {
     required this.deliveryCharge,
     required this.platformFee,
     required this.totalPrice,
+    this.deliveryDistanceKm,
+    this.tax,
     required this.taxInclusive,
     required this.selfOrder,
     this.deliveryPartnerId,
@@ -129,6 +133,7 @@ class OrderResponse {
     final shippingField = json['shippingAddressId'];
     final billingField = json['billingAddressId'];
     final agentField = json['fulfillmentAgent'];
+    final taxField = json['tax'];
 
     return OrderResponse(
       id: json['id']?.toString() ?? '',
@@ -145,6 +150,10 @@ class OrderResponse {
       deliveryCharge: _toDouble(json['deliveryCharge']),
       platformFee: _toDouble(json['platformFee']),
       totalPrice: _toDouble(json['totalPrice']),
+      deliveryDistanceKm: (json['deliveryDistanceKm'] as num?)?.toDouble(),
+      tax: taxField is Map
+          ? OrderTaxSummary.fromJson(Map<String, dynamic>.from(taxField))
+          : null,
       taxInclusive: json['taxInclusive'] == true,
       selfOrder: json['selfOrder'] == true,
       deliveryPartnerId: json['deliveryPartnerId']?.toString(),
@@ -176,6 +185,38 @@ class OrderResponse {
           : const [],
     );
   }
+}
+
+/// Order-level GST breakdown. `null` on orders placed before tax rules existed.
+class OrderTaxSummary {
+  final String? jurisdictionType;
+  final double totalTaxableAmount;
+  final double totalTaxAmount;
+  final double totalIgst;
+  final double totalCgst;
+  final double totalSgst;
+  final double totalCess;
+
+  OrderTaxSummary({
+    this.jurisdictionType,
+    required this.totalTaxableAmount,
+    required this.totalTaxAmount,
+    required this.totalIgst,
+    required this.totalCgst,
+    required this.totalSgst,
+    required this.totalCess,
+  });
+
+  factory OrderTaxSummary.fromJson(Map<String, dynamic> json) =>
+      OrderTaxSummary(
+        jurisdictionType: json['jurisdictionType']?.toString(),
+        totalTaxableAmount: _toDouble(json['totalTaxableAmount']),
+        totalTaxAmount: _toDouble(json['totalTaxAmount']),
+        totalIgst: _toDouble(json['totalIgst']),
+        totalCgst: _toDouble(json['totalCgst']),
+        totalSgst: _toDouble(json['totalSgst']),
+        totalCess: _toDouble(json['totalCess']),
+      );
 }
 
 /// `userId` in the order response is a nested customer object, not a plain id.

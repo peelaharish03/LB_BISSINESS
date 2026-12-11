@@ -268,6 +268,11 @@ class _OrdersTabState extends State<OrdersTab> {
       // rather than walking further back through history.
       final todayItems = pageData.items.where(_isToday).toList();
       final reachedEarlierDay = todayItems.length < pageData.items.length;
+      debugPrint(
+        '[OrdersTab] store=$storeId page=$_page received=${pageData.items.length} '
+        'shown(today)=${todayItems.length}\n'
+        '${pageData.items.map((o) => '  ${o['id']} ${o['orderStatus']} created=${o['createdDate']} today=${_isToday(o)}').join('\n')}',
+      );
 
       setState(() {
         _orders.addAll(todayItems);

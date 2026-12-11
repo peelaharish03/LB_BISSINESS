@@ -107,11 +107,11 @@ class OrdersRemoteDataSource {
     final token = await _storage.readToken();
     if (kDebugMode) {
       debugPrint(
-        '[API] List Orders -> GET /api/fulfillment/orders/partner/$storeId?page=$page&size=$size',
+        '[API] List Orders -> GET /api/orders/store/$storeId?page=$page&size=$size',
       );
     }
     final res = await _client.dio.get(
-      '/api/fulfillment/orders/partner/$storeId',
+      '/api/orders/store/$storeId',
       queryParameters: {'page': page, 'size': size, 'sort': 'createdDate,desc'},
       options: _authOptions(token),
     );
@@ -188,6 +188,11 @@ class OrdersRemoteDataSource {
       'totalDiscount': o.totalDiscount,
       'deliveryCharge': o.deliveryCharge,
       'platformFee': o.platformFee,
+      'deliveryDistanceKm': o.deliveryDistanceKm,
+      'igst': o.tax?.totalIgst ?? 0.0,
+      'cgst': o.tax?.totalCgst ?? 0.0,
+      'sgst': o.tax?.totalSgst ?? 0.0,
+      'cess': o.tax?.totalCess ?? 0.0,
 
       'deliveryPartnerId': o.deliveryPartnerId ?? '',
       'deliveryPartnerName': agentName,
