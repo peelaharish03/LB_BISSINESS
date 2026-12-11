@@ -48,7 +48,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
 
     _controller.forward();
-
+    print('DashboardScreen mounted, currentIndex: $_currentIndex');
     // Lets services outside the widget tree (e.g. OrdersPoller, after the
     // merchant accepts/rejects a new order) switch the visible tab. A fresh
     // dashboard always starts on Home, so reset the shared index too —
